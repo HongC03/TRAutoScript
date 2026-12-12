@@ -22,13 +22,21 @@ From the project root:
 py -m event_script.afk_three_knight
 ```
 
-The default task trigger is `scr/magic_map.png`, the match-end template is `scr/conan_end.png`, and the Three Knight coupon workflow runs at startup and then becomes eligible again after 30 minutes, at the next match end. To use a different trigger image:
+The default task trigger is `scr/mcr30.png`, the match-end template is `scr/conan_end.png`, and Farm runs on its schedule. To use a different trigger image:
 
 ```powershell
 py -m event_script.afk_three_knight --target-image your_task.png
 ```
 
-Images are resolved relative to `scr/`; absolute paths are also accepted. Use `--workflow farm` to run the scheduled farm flow instead of the default coupon redemption flow. Press F3 globally to turn automation off or start it again; use `--toggle-hotkey` to choose another key. Run `py -m event_script.afk_three_knight --help` to see all options.
+Use an image path relative to `scr/` or an absolute path. Select `--workflow coupon` to schedule coupon redemption. Press F3 to turn automation off or start it again. Use `--toggle-hotkey` to choose another key. Run `py -m event_script.afk_three_knight --help` to see all options.
+
+To get a Farm reminder, select **Farm Reminder** in PyCharm or use this command.
+
+```powershell
+python -m event_script.afk_mcj --workflow farm-confirm
+```
+
+The reminder reads `next_farm_at` from `mcj_stats.json` and opens a popup when Farm is due. If the timestamp is missing, the reminder waits for it to appear. Open Tales Runner and click **OK** to run Farm. After a successful run, the reminder saves the next Farm time in the same file. Click **No** or close the popup to exit the reminder. Farm stays due at its saved time.
 
 To use a different Three Knight point coupon template, set `--three-knight-point-image` to a filename under `scr/` or an absolute image path:
 

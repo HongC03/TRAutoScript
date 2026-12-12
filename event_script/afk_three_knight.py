@@ -19,6 +19,15 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+if __name__ == "__main__":
+    # The legacy reminder command needs MCJ's DPI setup before PyAutoGUI loads.
+    workflow_parser = argparse.ArgumentParser(add_help=False)
+    workflow_parser.add_argument("--workflow")
+    if workflow_parser.parse_known_args()[0].workflow == "farm-confirm":
+        from event_script.afk_arrow_dance import enable_dpi_awareness
+
+        enable_dpi_awareness()
+
 import pydirectinput as key
 
 import game_supervisor
@@ -40,7 +49,7 @@ UP_REARM_WAIT_SECONDS = 0.2
 UP_RETRIGGER_SECONDS = 15.0  # Set to 0 to disable periodic Up refreshes.
 CANCELLATION_POLL_SECONDS = 0.05
 TOGGLE_HOTKEY = "f3"
-WORKFLOW = "farm"  # Choose "coupon" or "farm".
+WORKFLOW = "farm"  # Choose "coupon", "farm", or "farm-confirm".
 THREE_KNIGHT_POINT_IMAGE = "three_knight_point.png"
 THREE_KNIGHT_COUPON_INTERVAL_MINUTES = 30
 THREE_KNIGHT_COUPON_ON_START = False
@@ -220,7 +229,7 @@ def parse_args(argv=None):
         description="Run the task/farm flow with Up held and timed X holds."
     )
     add_task_arguments(
-        parser, target_image=TARGET_IMAGE_NAME, stats_path=STATS_PATH,
+        parser, target_image=TARGET_IMAGE_NAME, stats_path=None,
         stats_flags=("--stats-path", "--coupon-stats-path"),
     )
     parser.add_argument(
@@ -259,8 +268,10 @@ def parse_args(argv=None):
         help="Do not run the coupon workflow at startup.",
     )
     parser.add_argument(
-        "--workflow", choices=("coupon", "my-room", "farm"), default=WORKFLOW,
-        help="Workflow to run after its interval elapses: coupon or farm (default: %(default)s).",
+        "--workflow", choices=("coupon", "my-room", "farm", "farm-confirm"),
+        default=WORKFLOW,
+        help="Select a workflow. farm-confirm runs only the Farm reminder and asks "
+             "before starting Farm (default: %(default)s).",
     )
     parser.set_defaults(three_knight_coupon_on_start=THREE_KNIGHT_COUPON_ON_START)
     parser.add_argument("--test-farm-workflow", action="store_true")
@@ -271,6 +282,10 @@ def parse_args(argv=None):
     arguments = parser.parse_args(argv)
     if arguments.workflow == "my-room":
         arguments.workflow = "coupon"
+    if arguments.stats_path is None:
+        arguments.stats_path = (
+            afk_conan.MCJ_STATS_PATH if arguments.workflow == "farm-confirm" else STATS_PATH
+        )
     if not arguments.toggle_hotkey.strip():
         parser.error("--toggle-hotkey must not be empty")
     if not math.isfinite(arguments.up_retrigger_seconds) or arguments.up_retrigger_seconds < 0:
@@ -284,7 +299,13 @@ def parse_args(argv=None):
         )
     if arguments.three_knight_coupon_on_start and arguments.workflow != "coupon":
         parser.error("--three-knight-coupon-on-start requires --workflow coupon")
-    if not arguments.test_farm_workflow and not arguments.target_image:
+    if arguments.test_farm_workflow and arguments.workflow == "farm-confirm":
+        parser.error("--test-farm-workflow cannot be combined with --workflow farm-confirm")
+    if (
+        not arguments.test_farm_workflow
+        and arguments.workflow != "farm-confirm"
+        and not arguments.target_image
+    ):
         parser.error("set --target-image")
     return arguments
 
@@ -299,6 +320,11 @@ def main(argv=None):
 
 
 def run_automation(arguments, *, stop_event=None):
+    if arguments.workflow == "farm-confirm":
+        from event_script.afk_mcj import run_automation as run_mcj_automation
+
+        return run_mcj_automation(arguments, stop_event)
+
     focus_controller = UpXFocusController(arguments.up_retrigger_seconds)
     return run_task_flow(
         arguments,

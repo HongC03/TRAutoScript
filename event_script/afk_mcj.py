@@ -36,6 +36,11 @@ class DanceStop:
 
 
 def run_automation(arguments, stop_event):
+    if arguments.workflow == "farm-confirm":
+        from event_script.farm_reminder import run_farm_reminder
+
+        return run_farm_reminder(arguments.stats_path, stop_event=stop_event)
+
     from event_script import afk_conan
     from event_script.afk_three_knight import run_task_flow
 
@@ -68,17 +73,18 @@ def run_automation(arguments, stop_event):
 
 def main(argv=None):
     afk_arrow_dance.enable_dpi_awareness()
-    from event_script.afk_conan import BASE_DIR
+    from event_script.afk_conan import MCJ_STATS_PATH
     from event_script.afk_three_knight import TOGGLE_HOTKEY, add_task_arguments
 
     parser = argparse.ArgumentParser(description=__doc__)
     add_task_arguments(
-        parser, target_image=TARGET_IMAGE_NAME, stats_path=BASE_DIR / "mcj_stats.json",
+        parser, target_image=TARGET_IMAGE_NAME, stats_path=MCJ_STATS_PATH,
     )
     afk_arrow_dance.add_capture_options(parser)
     parser.add_argument(
-        "--workflow", choices=("farm", "coupon", "off"), default="off",
-        help="Select the scheduled workflow (default: %(default)s).",
+        "--workflow", choices=("farm", "coupon", "off", "farm-confirm"), default="off",
+        help="Select the scheduled workflow. farm-confirm runs the Farm reminder "
+             "without dance automation (default: %(default)s).",
     )
     parser.add_argument("--dry-run", action="store_true", help="Log dance answers without playing them.")
     parser.add_argument("--record", action="store_true",
@@ -86,7 +92,7 @@ def main(argv=None):
     parser.add_argument("--toggle-hotkey", default=TOGGLE_HOTKEY,
                         help="Global on/off hotkey (default: %(default)s).")
     arguments = parser.parse_args(argv)
-    if not arguments.target_image:
+    if arguments.workflow != "farm-confirm" and not arguments.target_image:
         parser.error("set --target-image")
     if not arguments.toggle_hotkey.strip():
         parser.error("--toggle-hotkey must not be empty")
