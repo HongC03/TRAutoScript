@@ -30,13 +30,21 @@ py -m event_script.afk_three_knight --target-image your_task.png
 
 Use an image path relative to `scr/` or an absolute path. Select `--workflow coupon` to schedule coupon redemption. Press F3 to turn automation off or start it again. Use `--toggle-hotkey` to choose another key. Run `py -m event_script.afk_three_knight --help` to see all options.
 
-To get a Farm reminder, select **Farm Reminder** in PyCharm or use this command.
+For manual confirmation, select **Farm Reminder** in PyCharm or run this command.
 
 ```powershell
 python -m event_script.afk_mcj --workflow farm-confirm
 ```
 
-The reminder reads `next_farm_at` from `mcj_stats.json` and opens a popup when Farm is due. If the timestamp is missing, the reminder waits for it to appear. Open Tales Runner and click **OK** to run Farm. After a successful run, the reminder saves the next Farm time in the same file. Click **No** or close the popup to exit the reminder. Farm stays due at its saved time.
+To start Farm automatically if you leave the popup unanswered for **5 seconds**, select **afk_farm_confirm_auto** in PyCharm or run this command.
+
+```powershell
+python -m event_script.afk_mcj --workflow farm-confirm --farm-auto-confirm
+```
+
+Both modes read `next_farm_at` from `mcj_stats.json` and show a popup when Farm is due. If the timestamp is missing, the reminder waits for it. Click **OK** to start immediately. Click **No**, press **Esc**, or close the popup to exit without changing the schedule. If the reminder cannot find or focus Tales Runner, open the game and click **OK** to retry. The countdown does not repeat while waiting for a retry.
+
+The PyCharm Run console shows timestamped messages for the schedule, popup response, game focus, and run result. After a successful run, the reminder saves the next Farm time and waits for it. Run only one reminder at a time.
 
 To use a different Three Knight point coupon template, set `--three-knight-point-image` to a filename under `scr/` or an absolute image path:
 

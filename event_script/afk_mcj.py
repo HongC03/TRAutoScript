@@ -39,7 +39,9 @@ def run_automation(arguments, stop_event):
     if arguments.workflow == "farm-confirm":
         from event_script.farm_reminder import run_farm_reminder
 
-        return run_farm_reminder(arguments.stats_path, stop_event=stop_event)
+        return run_farm_reminder(
+            arguments.stats_path, stop_event=stop_event, auto_confirm=arguments.farm_auto_confirm,
+        )
 
     from event_script import afk_conan
     from event_script.afk_three_knight import run_task_flow
@@ -92,6 +94,8 @@ def main(argv=None):
     parser.add_argument("--toggle-hotkey", default=TOGGLE_HOTKEY,
                         help="Global on/off hotkey (default: %(default)s).")
     arguments = parser.parse_args(argv)
+    if arguments.farm_auto_confirm and arguments.workflow != "farm-confirm":
+        parser.error("--farm-auto-confirm requires --workflow farm-confirm")
     if arguments.workflow != "farm-confirm" and not arguments.target_image:
         parser.error("set --target-image")
     if not arguments.toggle_hotkey.strip():

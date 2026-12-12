@@ -222,6 +222,10 @@ def add_task_arguments(parser, *, target_image, stats_path, stats_flags=("--stat
         *stats_flags, type=Path, default=stats_path,
         help="Statistics file for the run.",
     )
+    parser.add_argument(
+        "--farm-auto-confirm", action="store_true",
+        help="With --workflow farm-confirm, start Farm after 5 seconds without a response.",
+    )
 
 
 def parse_args(argv=None):
@@ -280,6 +284,8 @@ def parse_args(argv=None):
         help="Global on/off hotkey (default: %(default)s).",
     )
     arguments = parser.parse_args(argv)
+    if arguments.farm_auto_confirm and arguments.workflow != "farm-confirm":
+        parser.error("--farm-auto-confirm requires --workflow farm-confirm")
     if arguments.workflow == "my-room":
         arguments.workflow = "coupon"
     if arguments.stats_path is None:
