@@ -4,6 +4,8 @@ import random
 import time
 from contextlib import contextmanager
 
+from screen_capture import ScreenCaptureUnavailable
+
 import pyautogui as gui
 import pydirectinput as key
 from PIL import Image
@@ -33,7 +35,7 @@ def capture_screen(region=None):
 
 
 def locate_on_screen(image_path, confidence=0.89, region=None):
-    """Locate an image on the primary screen or an optional region."""
+    """Locate an image in the active capture or an optional desktop region."""
     if _screen_capture is not None:
         return _screen_capture.locate(image_path, confidence=confidence, region=region)
     if region is None:
@@ -107,10 +109,19 @@ def _validatePolling(timeout, interval):
         raise ValueError("interval 必須大於或等於 0")
 
 
+def click_at(x, y):
+    """Move in desktop pixels, then send a DirectInput click at the cursor."""
+    # PyDirectInput normalizes explicit click coordinates to the primary display.
+    gui.moveTo(x, y, _pause=False)
+    if key.position() != (x, y):
+        raise ScreenCaptureUnavailable("Cursor could not reach the target on the desktop")
+    key.click()
+
+
 def pressButton(button_position):
     """Click the center of a detected screen region."""
     mouse_position = gui.center(button_position)
-    key.click(mouse_position[0], mouse_position[1])
+    click_at(*mouse_position)
     print(
         f"[CLICK] sent pydirectinput click at "
         f"({mouse_position[0]}, {mouse_position[1]}); "

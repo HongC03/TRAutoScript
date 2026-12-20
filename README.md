@@ -62,6 +62,8 @@ Run, farm, and coupon workflow statistics are stored together in `three_knight_c
 
 MCJ uses the Three Knight task trigger, game supervision, match tracking, and F3 toggle. It reads the instructor's dance moves and sends the matching arrow keys.
 
+Tales Runner can run on any monitor. MCJ checks the window position on each capture and uses desktop coordinates for button clicks and Farm Shift-clicks. Keep the game visible and focused. To move it during a Farm run, pause with **F3**, move the window, then press **F3** again.
+
 ```powershell
 python -m event_script.afk_mcj --debug
 ```
