@@ -13,7 +13,7 @@ import pydirectinput as key
 
 from event_script.farm_workflow import FarmWorkflow, FarmWorkflowConfig
 from screen_capture import ScreenCaptureUnavailable
-from utils import locate_on_screen, pressButton
+from utils import click_at, locate_on_screen, pressButton
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -27,7 +27,7 @@ DEFAULT_FARM_WORKFLOW_CONFIG = FarmWorkflowConfig(
     crops_failure_confirmation_image="okButton.png",
     cross_image_names=("farm_cross.png", "cross.png"),
     field_image_names=(
-        "farm/farm_shop.png", "farm/field.png", "farm/target_field.png",
+        "farm/farm_shop.png", "farm/field.png", "farm/target_field2.png",
     ),
     purchase_image_names=(
         "farm/farm_cart.png", "buy.png", "farm/farm_cart_yes_button.png",
@@ -390,7 +390,7 @@ class FarmAutomation:
                     pause_event is not None and pause_event.is_set()
                 ):
                     return False
-                key.click(x, y)
+                click_at(x, y)
                 if self.settings.shift_click_delay_seconds:
                     time.sleep(self.settings.shift_click_delay_seconds)
         finally:

@@ -58,6 +58,7 @@ from screen_capture import GameScreenCapture, ScreenCaptureUnavailable
 # Paths and output.
 ALARM_WINDOW_SCRIPT_PATH = BASE_DIR / "event_script" / "alarm_window.py"  # Alarm CLI.
 CONAN_STATS_PATH = BASE_DIR / "conan_stats.json"  # Persistent Conan statistics file.
+MCJ_STATS_PATH = BASE_DIR / "mcj_stats.json"
 DEFAULT_TALESRUNNER_LAUNCHER_AUTO_DIR = (
     BASE_DIR.parent / "ai-agent-workspace" / "TalesRunner-launcher-auto"
 )

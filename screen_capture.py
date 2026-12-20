@@ -3,8 +3,15 @@
 import ctypes
 from ctypes import wintypes
 
+from PIL import Image, ImageGrab
+
+# PyAutoGUI otherwise locks the process to the primary display's DPI on import.
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+except (AttributeError, OSError):
+    pass
+
 import pyautogui as gui
-from PIL import Image
 
 
 class ScreenCaptureUnavailable(OSError):
@@ -19,10 +26,8 @@ def _has_pixels(image):
     )
 
 
-def _grab_window(window):
+def grab_window(window):
     """Capture the client area and retain its current desktop coordinates."""
-    from PIL import ImageGrab
-
     handle = int(window._hWnd)
     origin = wintypes.POINT(0, 0)
     if not ctypes.windll.user32.ClientToScreen(
@@ -39,7 +44,7 @@ def _grab_window(window):
 
 
 class GameScreenCapture:
-    """Use live desktop frames, falling back to the game's client area.
+    """Follow the game across displays, falling back to client-area capture.
 
     No previous frame is reused: stale screenshots could trigger wrong clicks.
     Window capture still requires the game/GPU to render with the display off.
@@ -51,27 +56,24 @@ class GameScreenCapture:
     def _frame(self):
         window = self.window_provider()
         try:
-            image = gui.screenshot()
+            if window is None:
+                image = gui.screenshot()
+                if not _has_pixels(image):
+                    raise OSError("Desktop capture is empty or black")
+                return image, (0, 0)
+
+            left, top = int(window.left), int(window.top)
+            right = left + int(window.width)
+            bottom = top + int(window.height)
+            image = ImageGrab.grab(bbox=(left, top, right, bottom), all_screens=True)
             if not _has_pixels(image):
-                raise OSError("Desktop capture is empty or black")
-            if window is not None:
-                left, top = int(window.left), int(window.top)
-                right = left + int(window.width)
-                bottom = top + int(window.height)
-                bounds = (
-                    max(0, left), max(0, top),
-                    min(image.width, right), min(image.height, bottom),
-                )
-                if bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
-                    raise OSError("Game is outside the primary display")
-                if not _has_pixels(image.crop(bounds)):
-                    raise OSError("Game area is black")
-            return image, (0, 0)
+                raise OSError("Game area is black")
+            return image, (left, top)
         except (OSError, ValueError) as desktop_error:
             if window is None:
                 raise ScreenCaptureUnavailable(str(desktop_error)) from desktop_error
             try:
-                image, origin = _grab_window(window)
+                image, origin = grab_window(window)
                 if not _has_pixels(image):
                     raise OSError("Game window capture is empty or black")
                 return image, origin
