@@ -58,6 +58,24 @@ The game must be open and the Windows desktop session unlocked. `game_supervisor
 
 Run, farm, and coupon workflow statistics are stored together in `three_knight_coupon_stats.json`. The `last_coupon_workflow_completed_at` field records the last successful coupon workflow; use `--stats-path` to change the file location. Farm click positions are in `farm_click_positions.json` and can be adjusted for your game window layout.
 
+## Excavation (外傳：悲嘆挖掘)
+
+Open the event board in Tales Runner and close any popups. Keep the game UI at the scale shown in the recording (1280 × 960 game area). From the project root, check the detected ticket count and remaining digs without moving the mouse or clicking.
+
+```powershell
+.\.venv\Scripts\python.exe -m event_script.外傳悲嘆挖掘 --check
+```
+
+To spend the available tickets, select **Excavation** in PyCharm or run the command below. Switch back to the game within 15 seconds. Leave the window focused and stationary. Press **F8** to stop early.
+
+```powershell
+.\.venv\Scripts\python.exe -m event_script.外傳悲嘆挖掘
+```
+
+The script selects the first covered square in reading order and confirms one ticket per dig. When a board is exhausted and tickets remain, it collects available rewards, closes the item dialogs and advances to the next board. With zero tickets, including at startup or partway through a board, it clicks **領取獎勵** once and exits. A grey button may give no reward. Any final reward dialogs stay open.
+
+The script stops if focus or window position changes, or if the expected screen and counters do not appear within 15 seconds. Check the screen before restarting. Recognition templates are under `scr/excavation/`.
+
 ## MCJ dance automation
 
 MCJ uses the Three Knight task trigger, game supervision, match tracking, and F3 toggle. It reads the instructor's dance moves and sends the matching arrow keys.
