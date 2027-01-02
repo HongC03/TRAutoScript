@@ -6,6 +6,8 @@ __pycache__/
 autoPWD.txt
 three_knight_coupon_stats.json
 mcj_stats.json
+afk_template_stats.json
+dark_forest_stats.json
 
 # Local lesson materials
 /MISSION.md

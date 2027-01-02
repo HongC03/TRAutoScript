@@ -127,6 +127,8 @@ class TaskProfile:
     on_task_triggered: Callable | None = None
     on_status_ready: Callable | None = None
     post_match_stage: object | None = None
+    input_per_match: bool = False  # Start input on a task click and stop at every match end.
+    in_room: Callable | None = None  # A rematch may skip the entry card entirely.
 
 # Telegram and alarm settings.
 TELEGRAM_POLL_TIMEOUT = 5  # Telegram long-poll timeout in seconds.
@@ -1467,6 +1469,9 @@ def _main(
     profile_options = {} if profile is None else {"profile": profile}
     stats_path = CONAN_STATS_PATH if profile is None else profile.stats_path
     custom_input_worker = None if profile is None else profile.input_worker
+    input_per_match = profile is not None and profile.input_per_match
+    if input_per_match and custom_input_worker is None:
+        raise ValueError("input_per_match requires an input_worker")
     switch_windows = (
         SWITCH_TO_PREVIOUS_WINDOW_ENABLED
         if profile is None else False
@@ -1532,11 +1537,42 @@ def _main(
     )
     conan_end_image_visible = False
     screen_unavailable = False
+    paused_game_state = None
+
+    def start_input():
+        nonlocal shift_press_thread
+        shift_stop_event.clear()
+        if custom_input_worker is None:
+            shift_press_thread = threading.Thread(
+                target=autoPressButton,
+                kwargs={
+                    "button": "shift",
+                    "press_interval": 10,
+                    "random_interval": SHIFT_RANDOM_INTERVAL,
+                    "stop_condition": shift_stop_event.is_set,
+                },
+                daemon=True,
+            )
+        else:
+            shift_press_thread = threading.Thread(
+                target=custom_input_worker,
+                args=(shift_stop_event, pause_event, stop_event),
+                name="task-input",
+                daemon=True,
+            )
+        shift_press_thread.start()
 
     def stop_repeating_input():
+        nonlocal shift_press_thread
         shift_stop_event.set()
         if custom_input_worker is not None and shift_press_thread is not None:
             shift_press_thread.join(timeout=2)
+            if input_per_match:
+                if shift_press_thread.is_alive():
+                    stop_event.set()
+                    print("* Match action did not stop within 2 seconds. Stopping automation. *")
+                else:
+                    shift_press_thread = None
         if profile is not None and profile.release_input is not None:
             profile.release_input()
 
@@ -1594,6 +1630,9 @@ def _main(
                     stop_repeating_input()
                     stop_event.wait(LOOP_INTERVAL)
                     continue
+                if game_state == "ready" and paused_game_state is not None:
+                    print("* 遊戲視窗已取得焦點，任務已恢復 *", flush=True)
+                    paused_game_state = None
                 if (
                     game_state == "ready"
                     and post_match_stage is not None
@@ -1639,35 +1678,17 @@ def _main(
                         pending=farm_workflow_pending,
                     )
 
-                    input_enabled = (
-                        automatic_shift_press_enabled()
-                        if custom_input_worker is None else not switch_windows
-                    )
-                    if input_enabled and (
-                        shift_press_thread is None or not shift_press_thread.is_alive()
-                    ):
-                        shift_stop_event.clear()
-                        if custom_input_worker is None:
-                            shift_press_thread = threading.Thread(
-                                target=autoPressButton,
-                                kwargs={
-                                    "button": "shift",
-                                    "press_interval": 10,
-                                    "random_interval": SHIFT_RANDOM_INTERVAL,
-                                    "stop_condition": shift_stop_event.is_set,
-                                },
-                                daemon=True,
-                            )
-                        else:
-                            shift_press_thread = threading.Thread(
-                                target=custom_input_worker,
-                                args=(shift_stop_event, pause_event, stop_event),
-                                name="task-input",
-                                daemon=True,
-                            )
-                        shift_press_thread.start()
                     status.set_stage(ConanStage.WAITING_FOR_MATCH)
-                    run_task_step(**profile_options)
+                    if not input_per_match:
+                        input_enabled = (
+                            automatic_shift_press_enabled()
+                            if custom_input_worker is None else not switch_windows
+                        )
+                        if input_enabled and (
+                            shift_press_thread is None or not shift_press_thread.is_alive()
+                        ):
+                            start_input()
+                        run_task_step(**profile_options)
                     (
                         conan_end_image_visible,
                         conan_match_finished,
@@ -1676,6 +1697,14 @@ def _main(
                         previously_visible=conan_end_image_visible,
                         **profile_options,
                     )
+                    # Keep even a finished one-shot worker until the match ends.
+                    if (
+                        input_per_match and shift_press_thread is None
+                        and not conan_end_image_visible
+                        and not (stop_event.is_set() or pause_event.is_set())
+                    ):
+                        if (profile.in_room and profile.in_room()) or run_task_step(**profile_options):
+                            start_input()
 
                     if post_match_stage is not None:
                         post_match_stage.update()
@@ -1689,10 +1718,12 @@ def _main(
                     if post_match_pending and not conan_match_finished:
                         status.set_stage(ConanStage.POST_MATCH_WORKFLOW_PENDING)
 
-                    if (farm_workflow_pending or post_match_pending) and conan_match_finished:
+                    workflow_due = farm_workflow_pending or post_match_pending
+                    if conan_match_finished and (input_per_match or workflow_due):
                         stop_repeating_input()
                         if shift_press_thread is not None and shift_press_thread.is_alive():
                             shift_press_thread.join(timeout=12)
+                    if conan_match_finished and workflow_due and not stop_event.is_set():
                         status.set_stage(ConanStage.WAITING_AFTER_MATCH_FINISHED)
                         if wait_after_match_finished(
                             stop_event=stop_event,
@@ -1727,7 +1758,9 @@ def _main(
                     if game_state == "restarted":
                         status.record_restart()
                     status.set_game_paused(game_state)
-                    print(f"* 遊戲狀態為 {game_state}，任務已暫停 *")
+                    if paused_game_state != game_state:
+                        print(f"* 遊戲狀態為 {game_state}，任務已暫停 *", flush=True)
+                        paused_game_state = game_state
 
                 if switch_windows and not stop_event.is_set():
                     if custom_input_worker is not None:

@@ -76,6 +76,52 @@ The script selects the first covered square in reading order and confirms one ti
 
 The script stops if focus or window position changes, or if the expected screen and counters do not appear within 15 seconds. Check the screen before restarting. Recognition templates are under `scr/excavation/`.
 
+## Dark Forest (黑暗森林)
+
+Open the developer event map list shown in the recording or join a Dark Forest room. Keep Tales Runner visible at the recorded 1280 × 960 game area and UI scale. Run from the project root.
+
+```powershell
+.\.venv\Scripts\python.exe -m event_script.afk_dark_forest
+```
+
+- The script clicks the Dark Forest card to create or join a room. It can also pick up the next match directly from the room.
+- **Member** — Two consecutive frames showing the green READY button trigger one F9 press. The script remembers that press across F3 toggles until it sees the race start.
+- **Master** — The script checks the eight player badges and the track above them. It presses F10 when at least one other player is present, exactly one occupied lane remains red (the host), and all other occupied lanes are teal in two consecutive samples. It waits if a lane is unclear.
+- **Race** — The START! banner or race progress bar triggers Up. After a random 4–8 seconds the script holds X for 1–3 seconds, then repeats with a fresh gap. GOAL, loss of the race display, loss of focus or a stop releases the keys. There is no steering or jump sequence.
+
+F3 turns automation off for manual play. Turn it back on in the room or during a race. Ctrl+C exits. After focus returns, the console prints `遊戲視窗已取得焦點，任務已恢復`. During a race, movement resumes when the progress bar is visible, unless the script has already seen GOAL. Dark Forest skips Farm by default and returns to room detection after results. The script uses `dark_forest_stats.json` and the image crops in `scr/dark_forest/`. The room layout and lane colours are based on the supplied two-player recording.
+
+## Reusable match script
+
+Save two screenshot crops at the game's current UI scale. Use `scr/enter_button.png` for the button to click and `scr/game_start.png` for a distinct cue that appears when play begins. The template checks for both files before starting.
+
+```powershell
+.\.venv\Scripts\python.exe -m event_script.afk_template
+```
+
+```text
+Click Enter → Wait for the in-game cue → Run after_game_start(stop) once
+                                              ↓
+Next match  ← Run Farm if due          ← Detect conan_end.png
+```
+
+The placeholder only logs the start. Enter clicks, popup handling and scheduled Farm are live. Use `--workflow off` to skip Farm. F3 toggles automation. The template keeps MCJ's multi-monitor capture, optional `--record`, and Telegram monitoring when configured. Its schedule and counters are in `afk_template_stats.json`.
+
+Replace `after_game_start` in `event_script/afk_template.py`, or keep the template unchanged and call it from another script in the project root.
+
+```python
+from event_script.afk_template import main
+
+def play(stop):
+    while not stop.wait(0.5):
+        print("Match in progress")
+
+if __name__ == "__main__":
+    raise SystemExit(main(behavior=play))
+```
+
+Check `stop.is_set()` before sending input and release held keys in `finally`. Match end, pause, or shutdown cancels the action. If the end screen appears before the start cue, the script skips the action for that match. Use `--target-image`, `--game-start-image`, and `--match-end-image` to select other files under `scr/` or by absolute path.
+
 ## MCJ dance automation
 
 MCJ uses the Three Knight task trigger, game supervision, match tracking, and F3 toggle. It reads the instructor's dance moves and sends the matching arrow keys.
